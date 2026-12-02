@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Front Row Theater · How to put on a show</title>
+<meta name="description" content="A step-by-step guide for Front Row Theater admins: set up the theater, then put a show on its stage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,500&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column, like a theater program; numbered steps with a screenshot beside each (stacks on phones). Matches the app's own maroon and gold. */
+:root {
+  --bg: #140708; --panel: #1f0d0f; --ink: #f4e9d8; --muted: #c9b59c; --gold: #d8b13a; --red: #8e1525; --line: #3a1d20;
+  --display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 64px; }
+.wrap { max-width: 980px; margin: 0 auto; }
+header { padding-block: 56px 32px; border-bottom: 1px solid var(--line); }
+.eyebrow { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+h1 { font-family: var(--display); font-weight: 800; font-size: clamp(36px, 7vw, 60px); line-height: 1.05; margin: 10px 0 14px; text-wrap: balance; }
+h1 em { font-weight: 500; color: var(--gold); }
+.lede { max-width: 62ch; color: var(--muted); font-size: 19px; margin: 0; }
+h2 { font-family: var(--display); font-weight: 600; font-size: clamp(26px, 4.5vw, 36px); margin: 56px 0 6px; text-wrap: balance; }
+.act { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); font-weight: 600; margin-top: 56px; }
+.act + h2 { margin-top: 4px; }
+.intro { color: var(--muted); max-width: 62ch; margin: 0 0 8px; }
+.step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; padding-block: 28px; border-top: 1px solid var(--line); }
+.step:first-of-type { border-top: 0; }
+.step.wide { grid-template-columns: minmax(0, 1fr); }
+.step h3 { font-family: var(--display); font-weight: 600; font-size: 23px; margin: 0 0 8px; display: flex; gap: 12px; align-items: baseline; }
+.step h3 .n { font-family: var(--body); font-size: 14px; font-weight: 600; color: var(--bg); background: var(--gold); border-radius: 999px; min-width: 28px; height: 28px; display: inline-grid; place-items: center; flex: none; transform: translateY(-3px); }
+.step p, .step li { margin: 0 0 10px; max-width: 60ch; }
+.step ol, .step ul { padding-left: 1.2em; margin: 0 0 10px; }
+b.ui { color: var(--gold); font-weight: 600; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+figure.narrow img { max-width: 340px; margin-inline: auto; }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+code, .url { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .92em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--gold); }
+a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-top: 18px; max-width: 70ch; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin: 0; }
+.videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 24px; }
+.videos a { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; text-decoration: none; color: var(--ink); }
+.videos a b { display: block; font-family: var(--display); font-size: 19px; color: var(--gold); font-weight: 600; }
+.videos a span { color: var(--muted); font-size: 15px; }
+.order { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; padding: 0; list-style: none; }
+.order li { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 15px; margin: 0; }
+footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+@media (max-width: 720px) { .step { grid-template-columns: minmax(0, 1fr); gap: 16px; } body { font-size: 16px; } }
+</style>
+<!-- soma:provenance -->
+<meta name="soma:artifact" content="frt-admin-guide">
+<meta name="soma:title" content="Front Row Theater: How to put on a show">
+<meta name="soma:kind" content="page">
+<meta name="soma:project" content="@FRT">
+<meta name="soma:thread" content="https://claude.ai/code/project/chan_01EyDPbGxU4KANQkXmmEBmAN?thread=cmsg_01EyDPbGxU4KANQkXmmEBmANWQhpQaqxsznr1hpLAjLhNW">
+<meta name="soma:session" content="https://claude.ai/code/session_01XfKYcaEiXNBieTvhkiVnNy">
+<meta name="soma:repo" content="eldrgeek/frontrow">
+<meta name="soma:commit" content="5e0e56184e6d">
+<meta name="soma:made" content="2026-12-02">
+<meta name="soma:where" content="https://frontrowtheater.netlify.app/guide/">
+<meta name="soma:parent" content="noel-front-row-guide">
+<!-- /soma:provenance -->
+</head>
+<body>
+
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">Front Row Theater · a guide for admins</div>
+  <h1>Your theater, <em>your night</em></h1>
+  <p class="lede">How to shape the theater and put a show on its stage, start to finish. You need to be an admin of the theater; everything here works with your own sign-in. Nothing you do is permanent: every change is saved as a new version, and any of it can be rolled back.</p>
+  <div class="videos">
+    <a href="https://youtu.be/_mxRSbcwHXA" target="_blank" rel="noopener"><b>The builder, in 3 minutes</b><span>A video walk through every panel shown below.</span></a>
+    <a href="https://youtu.be/JK5dQnlxdeU" target="_blank" rel="noopener"><b>What show night looks like</b><span>The green room, the stage and the house, from the performer's side.</span></a>
+  </div>
+</header>
+
+<div class="act">Act one · once</div>
+<h2>Set up the theater</h2>
+<p class="intro">You do this part once, and touch it again only when you want the place to look or feel different.</p>
+
+<section class="step">
+  <div>
+    <h3><span class="n">1</span>Open the builder and sign in</h3>
+    <p>Go to <span class="url">frontrowtheater.netlify.app/build/front-row</span> and click <b class="ui">Sign in</b>.</p>
+    <p>Use Google, or ask for an emailed link, with the email address you were made an admin by. A different address gets you in as a guest only.</p>
+  </div>
+  <figure><img src="img/signin.jpg" alt="The builder's sign-in screen: 'Sign in to build a theater.' with a Sign in link" loading="lazy"><figcaption>What you see before you sign in.</figcaption></figure>
+</section>
+
+<section class="step wide">
+  <div>
+    <h3><span class="n">2</span>Find your way around</h3>
+    <p>At the top is the theater as guests will see it: your three doors (Songs of the Revolution, the live house, the Performance Library) and, on the right, the seats around the stage. Below that are the <b class="ui">Settings</b>, in columns: <b class="ui">Screens</b>, <b class="ui">Shows</b>, and the settings for whichever room you picked. The version number in the top corner goes up by one with every change.</p>
+  </div>
+  <figure><img src="img/builder.jpg" alt="The theater builder: the three doors, a seating plan of 12 seats in a semicircle, and the Settings columns" loading="lazy"><figcaption>The builder. Click any door name under Screens to edit that room.</figcaption></figure>
+</section>
+
+<section class="step">
+  <div>
+    <h3><span class="n">3</span>Shape a room</h3>
+    <p>Click a room's name under <b class="ui">Screens</b>. Then set:</p>
+    <ul>
+      <li><b class="ui">Seats</b> and <b class="ui">Seating</b>: how many, and in what shape. Twelve in a semicircle is the coffee-house size.</li>
+      <li><b class="ui">Door title</b>, <b class="ui">Marquee</b>, <b class="ui">Blurb</b> and the <b class="ui">Sign beside the door</b>: the words guests read in the lobby. <code>{artist}</code> fills in tonight's performer.</li>
+    </ul>
+    <p>Click <b class="ui">Apply</b>. The arrows under Screens change the order of the doors.</p>
+  </div>
+  <figure class="narrow"><img src="img/room.jpg" alt="Room settings: Room, Seats, Seating, Door title, Marquee, Blurb, Sign beside the door, Apply" loading="lazy"></figure>
+</section>
+
+<section class="step">
+  <div>
+    <h3><span class="n">4</span>Pick the colors and the curtain</h3>
+    <p>Under <b class="ui">Look</b>, five color swatches set the whole house, and <b class="ui">Curtain</b> picks the drapes. Click a swatch to change it, then <b class="ui">Apply</b>.</p>
+  </div>
+  <figure class="narrow"><img src="img/look.jpg" alt="The Look panel with five color swatches and a Curtain choice" loading="lazy"></figure>
+</section>
+
+<section class="step">
+  <div>
+    <h3><span class="n">5</span>Fill the video shelves</h3>
+    <p>The two side doors are shelves of videos. Pick <b class="ui">Songs of the Revolution</b> or the <b class="ui">Library</b> under Screens, then under <b class="ui">Videos on this screen</b> type a title, the artist and a link, and click <b class="ui">Add video</b>.</p>
+    <p>Nothing is uploaded to Front Row. The video lives on YouTube (unlisted is fine) and you paste its link.</p>
+  </div>
+  <figure class="narrow"><img src="img/videos.jpg" alt="Videos on this screen: a list of videos, with Title, Artist and Link fields and an Add video button" loading="lazy"></figure>
+</section>
+
+<section class="step wide">
+  <div>
+    <h3><span class="n">6</span>Or just ask for it</h3>
+    <p>If you'd rather describe a change than hunt for the setting, ask the AI in the builder's room, in plain words: "make the curtain blue for the folk night." It sends back a card. Click <b class="ui">Preview</b> to see it on the theater, then <b class="ui">Approve</b> or <b class="ui">Reject</b>. Nothing changes until you approve.</p>
+  </div>
+  <figure><img src="img/proposal.jpg" alt="A proposal card from the room: change the curtain to velvet blue, with Preview, Approve and Reject buttons" loading="lazy"></figure>
+</section>
+
+<div class="act">Act two · each night</div>
+<h2>Put on a show</h2>
+<p class="intro">Every show is a "night". Each night gets its own link, and moves forward one step at a time with a single button.</p>
+
+<section class="step">
+  <div>
+    <h3><span class="n">1</span>Schedule the night</h3>
+    <p>In the <b class="ui">Shows</b> column fill in:</p>
+    <ul>
+      <li><b class="ui">Artist</b>: who's performing. That's all that's required besides the date.</li>
+      <li><b class="ui">Show title</b> and <b class="ui">Tagline</b>, if you want them.</li>
+      <li><b class="ui">Night</b>: the date and start time. <b class="ui">Doors</b>: when guests can come in.</li>
+      <li><b class="ui">Stage video while waiting</b>: a YouTube link that plays on stage while the house fills.</li>
+    </ul>
+    <p>Click <b class="ui">Schedule night</b>.</p>
+  </div>
+  <figure class="narrow"><img src="img/show-form.jpg" alt="The Shows form filled in: Artist The Riverside Trio, Show title Songs from the Front Row, Night 12/19/2026 7:30 PM, a YouTube link, and the Schedule night button" loading="lazy"><figcaption>An example night. The artist and date are made up.</figcaption></figure>
+</section>
+
+<section class="step">
+  <div>
+    <h3><span class="n">2</span>Send out the link</h3>
+    <p>The builder answers with the night's address, like <span class="url">frontrowtheater.netlify.app/show/the-riverside-trio-2026-12-19</span>. That link is the invitation. Put it in an email, a newsletter, anywhere.</p>
+    <p>A guest who opens it types their name and clicks <b class="ui">Get my ticket</b>, and they're in. No account, no password.</p>
+  </div>
+  <figure class="narrow"><img src="img/show-scheduled.jpg" alt="The Shows list after scheduling, with the new night and its guest link" loading="lazy"></figure>
+</section>
+
+<section class="step wide">
+  <div>
+    <figure><img src="img/invite.jpg" alt="The invitation card a guest sees: You're invited, the artist's name, the time, and a button" loading="lazy"><figcaption>What a guest sees when they open the link.</figcaption></figure>
+  </div>
+</section>
+
+<section class="step">
+  <div>
+    <h3><span class="n">3</span>Give the performer a ticket</h3>
+    <p>If you are the performer, skip this: as an admin you can open the green room yourself (step 5).</p>
+    <p>For anyone else, use <b class="ui">Tickets</b>: set <b class="ui">For</b> to <b class="ui">performance</b>, <b class="ui">Role</b> to <b class="ui">performer</b>, <b class="ui">How many</b> to 1, and the hours it should work. Click <b class="ui">Issue tickets</b>, copy the link it shows, and send it to them. Crew and audience tickets work the same way.</p>
+  </div>
+  <figure class="narrow"><img src="img/tickets.jpg" alt="The Tickets panel: For, How many, Role, Given out, Uses per ticket, Good from, Until, Issue tickets" loading="lazy"></figure>
+</section>
+
+<section class="step wide">
+  <div>
+    <h3><span class="n">4</span>Move the night along</h3>
+    <p>Each night in the Shows list has one forward button. It always names the next step:</p>
+    <ul class="order"><li>Tickets out</li><li>Open doors</li><li>Green room</li><li>Curtain</li><li>After the show</li></ul>
+    <p>The front page of the theater shows whichever night is running, or else the next one coming up. So when a show is over, press <b class="ui">After the show</b>; otherwise it keeps the front page and the next night can't take it. <b class="ui">Cancel</b> takes a night off the schedule.</p>
+  </div>
+</section>
+
+<section class="step wide">
+  <div>
+    <h3><span class="n">5</span>Show night: the green room</h3>
+    <p>The performer opens the night's link and goes to the green room (add <code>/green-room</code> to the end of the night's address). Only performers see it. There:</p>
+    <ol>
+      <li>Click <b class="ui">Check my camera and mic</b>.</li>
+      <li>Start the countdown (10 minutes or 2) so the house knows when you'll be on. The page shows how many seats are filled.</li>
+      <li>Click <b class="ui">Step onto the stage</b> to appear on the boards, or <b class="ui">Go on, big screen</b> to fill the screen behind the stage.</li>
+    </ol>
+    <p>Want a second angle? <b class="ui">Use my phone as the stage camera</b> shows a code to scan with your phone; prop it up where you'll stand.</p>
+  </div>
+  <figure><img src="img/green-room.jpg" alt="The green room: camera preview with Check my camera and mic, a countdown, and Step onto the stage / Go on, big screen buttons" loading="lazy"></figure>
+</section>
+
+<section class="step wide">
+  <div>
+    <h3><span class="n">6</span>After the show</h3>
+    <p>Press <b class="ui">After the show</b> on the night. Guests can keep talking in the house chat. If the set was recorded, put the recording on YouTube and add the link to the Performance Library with step 5 of act one, once the performer says it's okay.</p>
+  </div>
+  <figure><img src="img/lobby.jpg" alt="The lobby with three doors: Songs of the Revolution, the live show, and the Performance Library" loading="lazy"><figcaption>The lobby guests walk into, with your three doors.</figcaption></figure>
+</section>
+
+<div class="note">
+  <p><b class="ui">If something looks wrong</b>, use the feedback button in the bottom-left corner of any Front Row page, and say what you clicked. Every change in the builder is kept in its <b class="ui">Change history</b>, so nothing you try can't be undone.</p>
+  <p><b class="ui">Selling tickets</b> is optional. The box office (<span class="url">frontrowtheater.netlify.app/box-office</span>) can make a pay-what-you-want link for a night and print door cards. For a free show, the night's link from step 2 is all you need.</p>
+</div>
+
+<footer>Front Row Theater · updated 2 December 2026. Screens are from the current build; the example names and dates are invented. <a href="/">Back to the theater</a></footer>
+</div>
+
+</body>
+</html>

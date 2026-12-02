@@ -277,6 +277,7 @@ export function BuilderPage(): JSX.Element {
       <div className="bp bp-center" data-testid="bp-signin">
         <p>Sign in to build a theater.</p>
         <Link to={`/login?next=${encodeURIComponent(`/build/${theater}`)}`}>Sign in</Link>
+        <a href="/guide/" data-testid="bp-guide">How to put on a show</a>
       </div>
     );
   }
@@ -327,7 +328,9 @@ export function BuilderPage(): JSX.Element {
           </div>
           <div className="bp-version" data-testid="bp-version">Version {record.version}</div>
         </header>
-        <p className={`bp-store${store.shared ? ' shared' : ''}`} data-testid="bp-store">{store.label}</p>
+        <p className={`bp-store${store.shared ? ' shared' : ''}`} data-testid="bp-store">
+          {store.label} <a href="/guide/" target="_blank" rel="noopener" data-testid="bp-guide">How to put on a show</a>
+        </p>
         {flash ? (
           <p className={`bp-flash ${flash.ok ? 'ok' : 'bad'}`} role="status" data-testid="bp-flash">
             {flash.text} <button type="button" onClick={() => setFlash(null)} aria-label="Dismiss">×</button>
