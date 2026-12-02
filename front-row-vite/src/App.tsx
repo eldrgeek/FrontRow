@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, Suspense, useCallback, useMemo } fr
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Text } from '@react-three/drei';
 import { io, Socket } from 'socket.io-client';
+import { socketAuth } from './lib/socketAuth';
 import Stage from './components/Stage';
 import HouseRoom from './components/HouseRoom';
 import HouseLights from './components/HouseLights';
@@ -422,7 +423,7 @@ function TheaterApp({ entry }: { entry?: AppEntry } = {}): JSX.Element {
     console.log('Connecting to backend:', config.socketUrl);
     const socketQuery: Record<string, string> = socketQueryFor(scopeRef.current, entry ? house.seats.length : undefined);
     if (entry?.role === 'performer') socketQuery.stageKey = stageKeyForTab();
-    socketRef.current = io(config.socketUrl, { query: socketQuery });
+    socketRef.current = io(config.socketUrl, { query: socketQuery, auth: socketAuth() });
     socketRef.current.on('house:refused', (data: { reason?: string }) => {
       console.warn('frontrow-server refused this house:', data?.reason, scopeRef.current);
     });
@@ -963,26 +964,12 @@ function TheaterApp({ entry }: { entry?: AppEntry } = {}): JSX.Element {
   }, [showState]);
 
   // --- Show Control Functions ---
-  const handleResetShow = async () => {
-    try {
-      const response = await fetch(`${config.backendUrl}/api/debug-reset-show`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        console.log('Show reset successfully:', result.message);
-        alert('Show status reset to idle');
-      } else {
-        const error = await response.json();
-        console.error('Failed to reset show:', error);
-        alert(`Failed to reset show: ${error.error}`);
-      }
-    } catch (error) {
-      console.error('Error resetting show:', error);
-      alert('Error connecting to server');
-    }
+  // The performer's Reset: the socket's reset-show, which the server checks
+  // (a performer ticket or an admin), keeps the seats, and refuses while
+  // someone else holds the stage. It used to call /api/debug-reset-show,
+  // an unguarded route that also emptied the house.
+  const handleResetShow = () => {
+    socketRef.current?.emit('reset-show');
   };
 
   const handleEndShow = () => {
