@@ -135,6 +135,13 @@ function cleanChat(v, max) {
 // LiveKit token endpoint. Same rules as the Netlify function: both call
 // handleToken in tickets.mjs (a ticket sets the role; without one, only a
 // FrontRow admin may join as the performer). Deploy tickets.mjs beside index.js.
+// Who may drive a house over the socket. Deploy socket-auth.mjs beside index.js.
+let socketAuth = null;
+let SOCKET_AUTH_MODE = 'log';
+const socketAuthReady = import('./socket-auth.mjs').then((m) => {
+  socketAuth = m;
+  SOCKET_AUTH_MODE = m.modeFrom(process.env);
+});
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://omfwcodoimjmbrhssvfl.supabase.co';
 let ticketDepsPromise = null;
 function ticketDeps() {
@@ -463,6 +470,26 @@ app.get('/dashboard', (req, res) => {
   `;
   
   res.send(dashboardHTML);
+});
+
+// Show control over plain HTTP (2026-12-02). These five POST routes changed a
+// live house with no sign-in at all: anyone could end a set with one curl.
+// They are for tests and demos, so they now answer only on a dev or test
+// server (the same switch as /api/test/*) or to a signed-in FrontRow admin.
+// The performer's own page uses the socket, which has its own check
+// (server/socket-auth.mjs).
+const SHOW_CONTROL_ROUTES = new Set(['/api/shows', '/api/artist-simulate-live', '/api/artist-simulate-end', '/api/debug-reset-show', '/api/end-show']);
+app.use(async (req, res, next) => {
+  if (req.method !== 'POST' || !SHOW_CONTROL_ROUTES.has(req.path)) return next();
+  if (process.env.NODE_ENV === 'development' || process.env.ENABLE_TEST_ENDPOINTS === 'true') return next();
+  try {
+    const { deps } = await ticketDeps();
+    const user = req.headers.authorization ? await deps.getUser(req.headers.authorization).catch(() => null) : null;
+    if (user && (await deps.isAdmin(user).catch(() => false))) return next();
+  } catch (err) {
+    console.error('show-control admin check failed:', err && err.message);
+  }
+  res.status(401).json({ error: 'Only a FrontRow admin can do that', reason: 'admin-required' });
 });
 
 // Get all scheduled shows
@@ -1038,6 +1065,21 @@ io.on('connection', (socket) => {
   socket.join(R.channel);
   R.members.add(socket.id);
   socket.data.house = R.key;
+  // Stage and house events need a performer, a manager or an admin
+  // (server/socket-auth.mjs). Checked once, on the first such event.
+  socket.use(socketAuth.makeGate({
+    mode: SOCKET_AUTH_MODE,
+    resolve: async () => {
+      const { deps } = await ticketDeps();
+      const who = await socketAuth.resolveSocketAuth(socket.handshake && socket.handshake.auth, scope, deps);
+      socket.data.who = who;
+      return who;
+    },
+    onRefuse: (event, need, who, enforced) => {
+      console.warn(`[socket-auth] ${enforced ? 'REFUSED' : 'would refuse'} ${event} (needs ${need}) from ${socket.id} as ${who && who.label} in ${R.key}`);
+      if (enforced) socket.emit('auth:refused', { event, need });
+    },
+  }));
   // A performer's page sends the same key on every reconnect, so a held stage knows them.
   const stageKey = typeof query.stageKey === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(query.stageKey) ? query.stageKey : null;
   console.log('a user connected:', socket.id, 'house', R.key);
@@ -1674,6 +1716,14 @@ setInterval(() => {
 }, 500);
 
 const PORT = process.env.PORT || 3001;
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+// socket-auth.mjs is an ES module; the server listens once it is loaded, so
+// every connection meets the gate.
+socketAuthReady.then(() => {
+  server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+    console.log(`Socket sign-in check: ${SOCKET_AUTH_MODE} (FRONTROW_SOCKET_AUTH)`);
+  });
+}).catch((err) => {
+  console.error('Could not load socket-auth.mjs; deploy it beside index.js:', err && err.message);
+  process.exit(1);
 });

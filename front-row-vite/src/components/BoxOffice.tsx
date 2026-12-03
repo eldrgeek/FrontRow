@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { boxOffice, type BoxList, type DoorCard, type Preview, type Scope } from '../lib/boxOffice';
 import { listUpcoming, type PerformanceRow } from '../theater/schedule';
+import { actionLabel, keepShown, resultLine, runBatch, toggleSelect } from '../lib/bulkSelect';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 function localInput(d: Date) {
@@ -90,6 +91,63 @@ export function BoxOffice() {
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setMsg(null);
     try { await fn(); } catch (e) { setMsg({ kind: 'err', text: (e as Error).message }); } finally { setBusy(false); }
+  };
+
+  // Select several (SOMA App Standard §24): checkboxes, Shift-click ranges,
+  // one action bar, "N of M" when an action fits only some, Undo for Sold,
+  // one confirm that names every ticket for Revoke (it cannot be undone).
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ ids: string[]; sold: boolean } | null>(null);
+  const tickets = useMemo(() => data?.tickets || [], [data]);
+  const shownIds = useMemo(() => tickets.map((t) => t.id), [tickets]);
+  useEffect(() => { setSelected((sel) => (sel.size ? keepShown(sel, shownIds) : sel)); }, [shownIds]);
+  const stopSelecting = useCallback(() => { setSelecting(false); setSelected(new Set()); setAnchor(null); }, []);
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') stopSelecting(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selecting, stopSelecting]);
+  const picked = tickets.filter((t) => selected.has(t.id));
+  const nameOf = (t: (typeof tickets)[number]) => t.label || t.holder || 'unnamed';
+  const canSell = (t: (typeof tickets)[number]) => (t.revoked_at ? 'revoked' : t.channel !== 'door' ? 'not a door card' : t.sold_at ? 'already handed out' : null);
+  const canUnsell = (t: (typeof tickets)[number]) => (t.revoked_at ? 'revoked' : t.channel !== 'door' || !t.sold_at ? 'not handed out' : null);
+  const canRetry = (t: (typeof tickets)[number]) => (t.revoked_at ? 'revoked' : !t.mail?.retryable ? 'no letter to retry' : null);
+  const canRevoke = (t: (typeof tickets)[number]) => (t.revoked_at ? 'already revoked' : null);
+  const count = (f: (t: (typeof tickets)[number]) => string | null) => picked.filter((t) => !f(t)).length;
+  const bulk = (verbPast: string, f: (t: (typeof tickets)[number]) => string | null, fn: (t: (typeof tickets)[number]) => Promise<unknown>, after?: (done: string[]) => void) => run(async () => {
+    const r = await runBatch(picked, nameOf, f, fn);
+    await refresh();
+    setSelected(new Set(r.skipped.map((x) => x.id))); // skipped items stay selected
+    after?.(r.done);
+    setMsg({ kind: r.skipped.length && !r.done.length ? 'err' : 'ok', text: resultLine(verbPast, r) });
+  });
+  const bulkSold = (sold: boolean) => bulk(sold ? 'Marked handed out:' : 'Marked back at the door:', sold ? canSell : canUnsell,
+    (t) => boxOffice.sold(t.id, sold), (done) => setUndo(done.length ? { ids: done, sold } : null));
+  const undoSold = () => {
+    if (!undo) return;
+    const ids = new Set(undo.ids);
+    const back = !undo.sold;
+    setUndo(null);
+    run(async () => {
+      const r = await runBatch(tickets.filter((t) => ids.has(t.id)), nameOf, () => null, (t) => boxOffice.sold(t.id, back));
+      await refresh();
+      setMsg({ kind: 'ok', text: resultLine('Undone:', r) });
+    });
+  };
+  const bulkRevoke = () => {
+    const go = picked.filter((t) => !canRevoke(t));
+    if (!go.length) return;
+    const names = go.map(nameOf).join(', ');
+    if (!window.confirm(`Revoke ${go.length} ticket${go.length === 1 ? '' : 's'}? They stop opening the door, and this cannot be undone.\n\n${names}`)) return;
+    setUndo(null);
+    bulk('Revoked', canRevoke, (t) => boxOffice.revoke(t.id));
+  };
+  const clickRow = (id: string, shift: boolean) => {
+    setSelected((sel) => toggleSelect(sel, shownIds, id, anchor, shift));
+    setAnchor(id);
   };
 
   const check = () => run(async () => { setPreview(await boxOffice.preview(scope, letterFields())); });
@@ -240,12 +298,35 @@ export function BoxOffice() {
       )}
 
       <section className="no-print">
-        <h2>Tickets <button onClick={refresh} disabled={busy}>Refresh</button></h2>
+        <h2>Tickets <button onClick={refresh} disabled={busy}>Refresh</button>{' '}
+          {tickets.length > 0 && (selecting
+            ? <button onClick={stopSelecting} data-testid="bo-select-done">Done</button>
+            : <button onClick={() => { setSelecting(true); setUndo(null); }} data-testid="bo-select">Select</button>)}
+        </h2>
+        {selecting && (
+          <div role="toolbar" aria-label="Selected tickets" data-testid="bo-bulk-bar" style={{ position: 'sticky', top: 0, zIndex: 1, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: 8, marginBottom: 8, background: '#eef3ff', borderRadius: 6 }}>
+            <b data-testid="bo-bulk-count">{selected.size} of {tickets.length} selected</b>
+            <button disabled={busy || selected.size === tickets.length} onClick={() => setSelected(new Set(shownIds))}>Select all shown</button>
+            <button disabled={busy || !selected.size} onClick={() => setSelected(new Set())}>Clear</button>
+            {count(canSell) > 0 && <button disabled={busy} onClick={() => bulkSold(true)}>{actionLabel('Mark handed out', count(canSell), selected.size)}</button>}
+            {count(canUnsell) > 0 && <button disabled={busy} onClick={() => bulkSold(false)}>{actionLabel('Back at the door', count(canUnsell), selected.size)}</button>}
+            {count(canRetry) > 0 && <button disabled={busy} onClick={() => bulk('Retried', canRetry, (t) => boxOffice.retry(t.mail!.id))}>{actionLabel('Retry letter', count(canRetry), selected.size)}</button>}
+            {count(canRevoke) > 0 && <button disabled={busy} onClick={bulkRevoke} data-testid="bo-bulk-revoke" style={{ color: '#a00' }}>{actionLabel('Revoke', count(canRevoke), selected.size)}…</button>}
+            {undo && <button disabled={busy} onClick={undoSold} data-testid="bo-bulk-undo">Undo</button>}
+          </div>
+        )}
+        <div style={{ overflowX: 'auto' }}>
         <table>
-          <thead><tr><th>Who</th><th>How</th><th>State</th><th>Used</th><th></th></tr></thead>
+          <thead><tr>{selecting && <th>Select</th>}<th>Who</th><th>How</th><th>State</th><th>Used</th><th></th></tr></thead>
           <tbody>
-            {(data?.tickets || []).map((t) => (
-              <tr key={t.id} style={t.revoked_at ? { color: '#999', textDecoration: 'line-through' } : undefined}>
+            {tickets.map((t) => (
+              <tr key={t.id} style={t.revoked_at ? { color: '#999', textDecoration: 'line-through' } : selected.has(t.id) ? { background: '#f3f7ff' } : undefined}>
+                {selecting && (
+                  <td>
+                    <input type="checkbox" aria-label={`Select ${nameOf(t)}`} checked={selected.has(t.id)} readOnly
+                      onClick={(e) => clickRow(t.id, e.shiftKey)} />
+                  </td>
+                )}
                 <td>{t.sold_by === 'stripe' ? t.holder : <>{t.label || t.holder || 'unnamed'}{t.sold_note ? ` (to ${t.sold_note})` : ''}</>}</td>
                 <td>{t.sold_by === 'stripe' ? (t.sold_note || 'paid online').toLowerCase() : t.channel === 'sent' ? 'email' : t.channel}</td>
                 <td>
@@ -270,6 +351,7 @@ export function BoxOffice() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
     </div>
   );
