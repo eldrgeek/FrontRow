@@ -323,7 +323,9 @@ export async function handleCheck(req, deps) {
 /**
  * The LiveKit token mint. req.query: {identity, role, room, performance?};
  * req.ticket / req.device: the guest's ticket and device id, if any.
- * deps also: AccessToken, livekitKey, livekitSecret, mode ('stage' | 'all').
+ * deps also: AccessToken, livekitKey, livekitSecret, mode ('stage' | 'all'),
+ *   livekitUrl (optional: the wss URL this key belongs to, echoed back so a
+ *   caller from another app, such as a SOMA Rooms music chain, knows where to connect).
  *
  *   A ticket, or a signed-in FrontRow admin, is needed for any role but
  *   audience and for any performer identity. A ticketless guest gets an
@@ -416,6 +418,7 @@ export async function handleToken(req, deps) {
   });
   const token = await at.toJwt();
   const body = { token, role, identity };
+  if (deps.livekitUrl) body.livekitUrl = deps.livekitUrl;
   if (ticket) body.ticket = ticket;
   return res(200, body);
 }

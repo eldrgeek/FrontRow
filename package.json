@@ -27,7 +27,8 @@
     "test:show-night": "node tests/cross-stack/show-night.e2e.mjs",
     "test:video-feedback": "node scripts/video-feedback-selftest.mjs",
     "test:socket-auth": "node scripts/socket-auth-selftest.mjs",
-    "test:box-office-bulk": "node tests/cross-stack/box-office-bulk.e2e.mjs"
+    "test:box-office-bulk": "node tests/cross-stack/box-office-bulk.e2e.mjs",
+    "test:music-chain": "node tests/cross-stack/music-chain.e2e.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",

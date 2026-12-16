@@ -38,6 +38,7 @@ process.env.SUPABASE_URL = `http://127.0.0.1:${stub.address().port}`;
 process.env.SUPABASE_ANON_KEY = 'anon-test';
 process.env.LIVEKIT_API_KEY = 'APItest';
 process.env.LIVEKIT_API_SECRET = 'secret-test-secret-test-secret-test';
+process.env.LIVEKIT_URL = 'wss://livekit.example.test';
 delete process.env.VITE_SUPABASE_URL;
 delete process.env.VITE_SUPABASE_ANON_KEY;
 
@@ -78,6 +79,15 @@ r = await call({ identity: 'performer', role: 'performer', room: 'frontrow-main'
 check('a malformed cam name is ignored', r.statusCode === 200 && sub(r) === mainId, r.body);
 r = await call({ identity: 'Guest', role: 'audience', room: 'frontrow-main', cam: 'stage' });
 check('cam does not make an audience identity a performer one', r.statusCode === 200 && sub(r) === 'Guest', r.body);
+// A SOMA Rooms music chain joins a house as the admin's performer-<id>-chain,
+// beside the performer, and may publish its sound as a microphone track.
+r = await call({ identity: 'performer', role: 'performer', room: 'frontrow-jess--main', cam: 'chain' }, 'tok-admin');
+const grant = r.statusCode === 200 ? JSON.parse(Buffer.from(JSON.parse(r.body).token.split('.')[1], 'base64url')).video : {};
+check('a music chain joins beside the performer (cam=chain)', r.statusCode === 200 && sub(r) === `${mainId}-chain`, r.body);
+check('a music chain may publish a microphone track', Array.isArray(grant.canPublishSources) && grant.canPublishSources.includes('microphone'), JSON.stringify(grant));
+check('the token reply names the LiveKit URL', r.statusCode === 200 && JSON.parse(r.body).livekitUrl === 'wss://livekit.example.test', r.body);
+r = await handler({ httpMethod: 'OPTIONS', headers: { origin: 'https://vps.mike-wolf.com' } });
+check('SOMA Rooms\' origin may call the token route', r.statusCode === 204 && r.headers['Access-Control-Allow-Origin'] === '*');
 r = await call({ identity: 'x', role: 'audience', room: 'other-room' });
 check('non-frontrow room is refused', r.statusCode === 403, String(r.statusCode));
 r = await handler({ httpMethod: 'OPTIONS', headers: {} });
