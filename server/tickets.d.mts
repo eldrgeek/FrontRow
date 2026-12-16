@@ -18,6 +18,8 @@ export interface TicketDeps {
   TrackSource?: any;
   livekitKey?: string;
   livekitSecret?: string;
+  /** The wss URL this key belongs to; echoed in the token reply when set. */
+  livekitUrl?: string;
   mode?: 'stage' | 'all';
 }
 export interface HandlerResult { status: number; body: any }

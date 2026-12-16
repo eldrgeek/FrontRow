@@ -16,11 +16,29 @@ export function isStageCameraTrack(name: string | undefined): boolean {
   return name === STAGE_CAMERA_TRACK;
 }
 
+/** The device name a SOMA Rooms music chain joins a house under
+ *  (performer-<id>-chain, minted with cam=chain). Its sound is a second stage
+ *  sound, beside the performer's, never in place of it. */
+export const CHAIN_DEVICE = 'chain';
+
+export function isChainIdentity(identity: string): boolean {
+  return isPerformerIdentity(identity) && identity.endsWith(`-${CHAIN_DEVICE}`);
+}
+
+/** The line the house sees under the stage while a chain plays. The chain names
+ *  its players in its track name: "soma-chain:Ana, Ben, Cleo". */
+export function chainLabel(trackName: string | undefined): string {
+  const m = /^soma-chain(?::(.*))?$/.exec(trackName || '');
+  const names = m && m[1] ? Array.from(m[1]).filter((c) => { const n = c.codePointAt(0)!; return n >= 32 && n !== 127 && c !== '<' && c !== '>'; }).join('').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+  return names ? `Live from SOMA Rooms: ${names}` : 'Live from SOMA Rooms';
+}
+
 export interface LiveKitHook {
   connectAsPerformer: (livekitUrl: string, tokenUrl: string, identity: string, onAudienceStream?: (identity: string, stream: MediaStream | null) => void, onStageCamera?: (stream: MediaStream | null) => void) => Promise<MediaStream | null>;
   /** onAudienceStream: other guests' seat cameras (the house sees each other). */
   /** onStageCamera: a performer's second camera (a phone on the boards), for the stage figure. */
-  connectAsAudience: (livekitUrl: string, tokenUrl: string, identity: string, onPerformerStream: (stream: MediaStream | null) => void, localStream?: MediaStream, onAudienceStream?: (identity: string, stream: MediaStream | null) => void, onStageCamera?: (stream: MediaStream | null) => void) => Promise<void>;
+  /** onChainSound: a SOMA Rooms music chain's sound and its label (null when it stops). */
+  connectAsAudience: (livekitUrl: string, tokenUrl: string, identity: string, onPerformerStream: (stream: MediaStream | null) => void, localStream?: MediaStream, onAudienceStream?: (identity: string, stream: MediaStream | null) => void, onStageCamera?: (stream: MediaStream | null) => void, onChainSound?: (sound: { stream: MediaStream; label: string } | null) => void) => Promise<void>;
   /** A phone (or any second camera) on the boards: publishes video only, as the 'stage' track. */
   connectAsStageCamera: (livekitUrl: string, tokenUrl: string, stream: MediaStream) => Promise<void>;
   disconnect: () => Promise<void>;
@@ -160,7 +178,8 @@ export function useLiveKit(livekitRoom: string = 'frontrow-main'): LiveKitHook {
     onPerformerStream: (stream: MediaStream | null) => void,
     localStream?: MediaStream,
     onAudienceStream?: (identity: string, stream: MediaStream | null) => void,
-    onStageCamera?: (stream: MediaStream | null) => void
+    onStageCamera?: (stream: MediaStream | null) => void,
+    onChainSound?: (sound: { stream: MediaStream; label: string } | null) => void
   ): Promise<void> => {
     try {
       if (roomRef.current) {
@@ -197,9 +216,25 @@ export function useLiveKit(livekitRoom: string = 'frontrow-main'): LiveKitHook {
         return { main, stage, mic };
       };
 
+      // A music chain from SOMA Rooms: its audio plays beside the performer's.
+      // It never reaches performerUpdate, so it cannot replace the big screen.
+      const chainUpdate = (participant: RemoteParticipant) => {
+        if (!onChainSound) return;
+        let sound: { stream: MediaStream; label: string } | null = null;
+        participant.trackPublications.forEach((pub) => {
+          const t = pub.track?.mediaStreamTrack;
+          if (!sound && t && pub.isSubscribed && pub.kind === Track.Kind.Audio) {
+            sound = { stream: new MediaStream([t]), label: chainLabel(pub.trackName) };
+          }
+        });
+        onChainSound(sound);
+      };
+
       room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
         console.log(`🎬 LiveKit: Track subscribed from ${participant.identity}: ${track.kind}`);
-        if (isPerformerIdentity(participant.identity)) {
+        if (isChainIdentity(participant.identity)) {
+          chainUpdate(participant);
+        } else if (isPerformerIdentity(participant.identity)) {
           performerUpdate(participant);
         } else if (onAudienceStream && track.kind === Track.Kind.Video && track.source === Track.Source.Camera) {
           onAudienceStream(participant.identity, new MediaStream([track.mediaStreamTrack]));
@@ -208,7 +243,9 @@ export function useLiveKit(livekitRoom: string = 'frontrow-main'): LiveKitHook {
 
       room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
         console.log(`🎬 LiveKit: Track unsubscribed from ${participant.identity}`);
-        if (isPerformerIdentity(participant.identity)) {
+        if (isChainIdentity(participant.identity)) {
+          chainUpdate(participant);
+        } else if (isPerformerIdentity(participant.identity)) {
           if (track.kind === Track.Kind.Video && isStageCameraTrack(publication.trackName)) {
             onStageCamera?.(null);
           } else if (track.kind === Track.Kind.Video) {
@@ -221,6 +258,7 @@ export function useLiveKit(livekitRoom: string = 'frontrow-main'): LiveKitHook {
 
       room.on(RoomEvent.ParticipantDisconnected, (participant) => {
         console.log(`🎬 LiveKit: Participant disconnected: ${participant.identity}`);
+        if (isChainIdentity(participant.identity)) onChainSound?.(null);
       });
 
       await room.connect(livekitUrl, token);
@@ -241,7 +279,9 @@ export function useLiveKit(livekitRoom: string = 'frontrow-main'): LiveKitHook {
         participant.trackPublications.forEach((publication) => {
           if (!publication.isSubscribed) publication.setSubscribed(true);
         });
-        if (isPerformerIdentity(participant.identity)) {
+        if (isChainIdentity(participant.identity)) {
+          chainUpdate(participant);
+        } else if (isPerformerIdentity(participant.identity)) {
           performerUpdate(participant);
         } else if (onAudienceStream) {
           const cam = participant.getTrackPublication(Track.Source.Camera);

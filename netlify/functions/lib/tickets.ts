@@ -36,6 +36,7 @@ export function deps(): TicketDeps {
     TrackSource,
     livekitKey: process.env.LIVEKIT_API_KEY,
     livekitSecret: process.env.LIVEKIT_API_SECRET,
+    livekitUrl: process.env.LIVEKIT_URL || process.env.VITE_LIVEKIT_URL,
     mode: process.env.FRONTROW_TICKETS === 'all' ? 'all' : 'stage',
   };
 }

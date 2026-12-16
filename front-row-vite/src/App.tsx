@@ -123,6 +123,8 @@ function TheaterApp({ entry }: { entry?: AppEntry } = {}): JSX.Element {
   const [showState, setShowState] = useState<ShowState>('idle');
   const [currentView, setCurrentView] = useState<ViewState>('eye-in-the-sky');
   const [performerStream, setPerformerStream] = useState<MediaStream | null>(null);
+  // A SOMA Rooms music chain playing on this stage, beside the performer.
+  const [chainSound, setChainSound] = useState<{ stream: MediaStream; label: string } | null>(null);
   // A performer's second camera (a phone on the boards): the stage figure's feed.
   const [stageStream, setStageStream] = useState<MediaStream | null>(null);
   const [audienceStreams, setAudienceStreams] = useState<Map<string, MediaStream>>(new Map());
@@ -514,7 +516,8 @@ function TheaterApp({ entry }: { entry?: AppEntry } = {}): JSX.Element {
               (stream) => setPerformerStream(stream),
               userVideoStreamRef.current || undefined,
               undefined,
-              setStageStream
+              setStageStream,
+              setChainSound
             );
           } catch (err) {
             console.error('Failed to connect to LiveKit as audience:', err);
@@ -851,7 +854,8 @@ function TheaterApp({ entry }: { entry?: AppEntry } = {}): JSX.Element {
             (stream) => setPerformerStream(stream),
             userVideoStreamRef.current || undefined,
             undefined,
-            setStageStream
+            setStageStream,
+            setChainSound
           ).catch(err => console.error('LiveKit connect failed on seat select:', err));
         }
 
@@ -900,7 +904,8 @@ function TheaterApp({ entry }: { entry?: AppEntry } = {}): JSX.Element {
         (stream) => setPerformerStream(stream),
         cam || undefined,
         handleAudienceStream,
-        setStageStream
+        setStageStream,
+        setChainSound
       );
     } catch (err) {
       houseMediaRef.current = false;
@@ -1333,6 +1338,8 @@ function TheaterApp({ entry }: { entry?: AppEntry } = {}): JSX.Element {
           {isArtist && <PerformerMonitor localStream={performerStream} stageStream={stageStream} />}
           {/* The performer's sound, for everyone but the performer (whose own would echo). */}
           {!isArtist && <PerformerAudio stream={performerStream} />}
+          {/* A SOMA Rooms music chain, beside the performer, never in place of them. */}
+          {!isArtist && <PerformerAudio stream={chainSound?.stream || null} testId="chain-audio" label={chainSound?.label} buttonTop={64} />}
           </CanvasErrorBoundary>
         </Suspense>
       ) : showStreamChoice ? (

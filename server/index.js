@@ -161,6 +161,7 @@ function ticketDeps() {
           TrackSource,
           livekitKey: process.env.LIVEKIT_API_KEY,
           livekitSecret: process.env.LIVEKIT_API_SECRET,
+          livekitUrl: process.env.LIVEKIT_URL,
           mode: process.env.FRONTROW_TICKETS === 'all' ? 'all' : 'stage',
         },
       };
